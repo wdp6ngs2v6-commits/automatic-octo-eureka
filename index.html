@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2023 산업연관표 분석 웹앱</title>
+<link rel="stylesheet" href="./style.css">
+<script defer src="./app.js"></script>
+</head>
+<body>
+<header>
+  <p class="eyebrow">산업조직론 과제물1 · 2023년 산업연관표(연장표) · 생산자가격</p>
+  <h1>2023 산업연관표 분석 웹앱</h1>
+  <p>대분류(33)·중분류(83)·소분류(165)·기본부문(380) 투입산출표로 산업구조, 연쇄효과, 수요·가격 파급효과를 분석합니다.</p>
+</header>
+
+<nav aria-label="주요 메뉴">
+  <a href="#load">자료 불러오기</a><a href="#explorer">원자료 탐색</a><a href="#structure">산업구조</a><a href="#linkage">연쇄효과</a><a href="#detail">산업 상세</a><a href="#simulation">수요 파급</a><a href="#price">가격 파급</a><a href="#compare">분류 비교</a><a href="#units">단위 안내</a>
+</nav>
+
+<main>
+<section id="load">
+  <h2>0. 자료 불러오기</h2>
+  <p>분석할 분류를 고른 뒤 <b>불러오기</b>를 누르세요. 처음 한 번은 브라우저에 Python(Pyodide)을 내려받느라 30초~1분 정도 걸립니다. 기본부문(약 12MB)은 더 오래 걸릴 수 있습니다.</p>
+  <div class="row">
+    <label>분류 선택
+      <select id="level">
+        <option value="large">통합대분류 (33부문)</option>
+        <option value="mid">통합중분류 (83부문)</option>
+        <option value="small">통합소분류 (165부문)</option>
+        <option value="basic">기본부문 (380부문)</option>
+      </select>
+    </label>
+    <div class="buttons">
+      <button id="load-one" type="button">선택한 분류 불러오기</button>
+      <button id="load-all" type="button" class="secondary">4개 분류 모두 불러오기</button>
+    </div>
+  </div>
+  <p id="status" role="status" class="status">아직 자료를 불러오지 않았습니다.</p>
+  <ul id="loaded" class="chips" aria-label="불러온 분류"></ul>
+  <details><summary>계수 검증 결과 보기</summary><pre id="validation">자료를 불러오면 L=(I−Ad)⁻¹, M=Am·L, V=diag(v)·L 항등식의 최대 오차를 표시합니다.</pre></details>
+</section>
+
+<section id="explorer">
+  <h2>1. 원자료 탐색</h2>
+  <p>12개 시트에서 행(산업 또는 합계 항목)을 골라 각 열의 값을 확인합니다. 행·열 이름이나 코드로 검색할 수 있습니다.</p>
+  <div class="grid2">
+    <label>시트<select id="sheet" disabled></select></label>
+    <label>행 검색<input id="row-search" disabled placeholder="예: 반도체, 부가가치, 9801"></label>
+    <label>행 선택<select id="row" disabled></select></label>
+    <label>열 검색<input id="col-search" disabled placeholder="예: 수출, 자동차, 9140"></label>
+  </div>
+  <p id="unit" class="unit"></p>
+  <label class="inline"><input type="checkbox" id="hide-zero"> 0인 값 숨기기</label>
+  <div class="scroll"><table><caption id="explore-caption">자료를 불러오면 표시됩니다.</caption>
+    <thead><tr><th>열 코드</th><th>열 이름</th><th class="num">값</th></tr></thead><tbody id="cells"></tbody></table></div>
+  <button id="explore-csv" type="button" class="secondary" disabled>현재 행 CSV 저장</button>
+</section>
+
+<section id="structure">
+  <h2>2. 산업구조 대시보드</h2>
+  <div class="cards" id="summary-cards"></div>
+  <div class="grid2">
+    <label>지표 선택
+      <select id="metric">
+        <option value="output">총산출 (백만원)</option>
+        <option value="valueAdded">부가가치 (백만원)</option>
+        <option value="vaRatio">부가가치율 (%)</option>
+        <option value="importInterShare">중간투입 중 수입 비중 (%)</option>
+        <option value="exportRatio">수출 / 총산출 (%)</option>
+        <option value="importRatio">수입 / 총공급 (%)</option>
+        <option value="laborShare">피용자보수 / 부가가치 (%)</option>
+        <option value="interDemandRatio">중간수요 비율 (%)</option>
+        <option value="L">생산유발계수 열합 (배)</option>
+        <option value="V">부가가치유발계수 열합 (원/원)</option>
+        <option value="M">수입유발계수 열합 (원/원)</option>
+      </select>
+    </label>
+    <label>산업 검색<input id="struct-search" disabled placeholder="산업 이름 또는 코드"></label>
+  </div>
+  <h3 id="bars-title">상위 15개 산업</h3>
+  <div id="struct-bars" class="bars"></div>
+  <div class="scroll"><table class="sortable" id="struct-table"><caption>산업별 구조 지표 — 머리글을 누르면 정렬됩니다.</caption>
+    <thead><tr>
+      <th data-k="code">코드</th><th data-k="name">산업</th><th data-k="output" class="num">총산출<br><small>백만원</small></th>
+      <th data-k="vaRatio" class="num">부가가치율<br><small>%</small></th><th data-k="importInterShare" class="num">수입중간재<br><small>%</small></th>
+      <th data-k="exportRatio" class="num">수출비율<br><small>%</small></th><th data-k="L" class="num">생산유발<br><small>배</small></th>
+      <th data-k="V" class="num">부가가치유발<br><small>원/원</small></th><th data-k="M" class="num">수입유발<br><small>원/원</small></th>
+    </tr></thead><tbody id="struct-rows"></tbody></table></div>
+  <button id="struct-csv" type="button" class="secondary" disabled>구조 지표 CSV 저장</button>
+  <h3>최종수요 항목별 유발계수</h3>
+  <p class="note">최종수요 1원이 늘 때 국내에서 유발되는 생산·수입·부가가치(원). 금액은 국산품 최종수요 기준(백만원).</p>
+  <div class="scroll"><table><thead><tr><th>항목</th><th class="num">국산품 최종수요<br><small>백만원</small></th><th class="num">생산유발<br><small>원/원</small></th><th class="num">수입유발<br><small>원/원</small></th><th class="num">부가가치유발<br><small>원/원</small></th><th class="num">생산유발액 구성비<br><small>%</small></th></tr></thead><tbody id="fd-rows"></tbody></table></div>
+</section>
+
+<section id="linkage">
+  <h2>3. 전·후방 연쇄효과</h2>
+  <p>영향력계수(후방연쇄)는 그 산업 수요가 늘 때 전 산업 생산을 얼마나 끌어올리는지, 감응도계수(전방연쇄)는 전 산업 수요가 늘 때 그 산업이 얼마나 영향을 받는지 나타냅니다. 둘 다 전 산업 평균 = 1인 상대지수입니다.</p>
+  <div id="quadrant-counts" class="cards"></div>
+  <div class="chart-wrap"><svg id="scatter" role="img" aria-label="영향력계수와 감응도계수 산점도"></svg><p id="scatter-tip" class="note">점에 마우스를 올리거나 누르면 산업 이름이 보입니다.</p></div>
+  <label>유형별 산업 보기
+    <select id="type-filter" disabled>
+      <option value="중간재 제조형(전후방 모두 높음)">중간재 제조형 — 영향력·감응도 모두 ≥ 1</option>
+      <option value="최종재 제조형(후방 높음)">최종재 제조형 — 영향력 ≥ 1, 감응도 &lt; 1</option>
+      <option value="중간재 기반형(전방 높음)">중간재 기반형 — 영향력 &lt; 1, 감응도 ≥ 1</option>
+      <option value="독립형(전후방 모두 낮음)">독립형 — 영향력·감응도 모두 &lt; 1</option>
+    </select>
+  </label>
+  <div class="scroll short"><table><thead><tr><th>코드</th><th>산업</th><th class="num">영향력계수</th><th class="num">감응도계수</th></tr></thead><tbody id="type-rows"></tbody></table></div>
+</section>
+
+<section id="detail">
+  <h2>4. 산업 상세 분석</h2>
+  <p>한 산업의 투입구조(무엇을 사서 만드는지)와 판로구조(누가 사 가는지), 생산유발 경로를 봅니다.</p>
+  <div class="grid2">
+    <label>산업 검색<input id="detail-search" disabled placeholder="예: 반도체, 자동차"></label>
+    <label>산업 선택<select id="detail-sector" disabled></select></label>
+  </div>
+  <div id="detail-cards" class="cards"></div>
+  <div class="grid2 top">
+    <div><h3>주요 투입 산업 (상위 10)</h3><p class="note">단위: 백만원 · 국산 + 수입</p><div id="detail-inputs" class="bars"></div></div>
+    <div><h3>주요 판매처 — 중간수요 (상위 10)</h3><p class="note">단위: 백만원</p><div id="detail-sales" class="bars"></div></div>
+    <div><h3>최종수요 항목별 판매</h3><p class="note">단위: 백만원 (국산+수입 총거래)</p><div id="detail-fd" class="bars"></div></div>
+    <div><h3>이 산업 최종수요 1원당 생산유발 (상위 10)</h3><p class="note">단위: 원/원</p><div id="detail-induced" class="bars"></div></div>
+  </div>
+</section>
+
+<section id="simulation">
+  <h2>5. 최종수요 파급효과 시뮬레이터</h2>
+  <p>국산품 최종수요 변화(증가는 +, 감소는 −)를 입력하면 생산·수입·부가가치 유발액을 계산합니다. 식: Δx = L·Δf, Δm = M·Δf, Δv = V·Δf. 여러 산업 입력은 합산됩니다.</p>
+  <div class="grid2">
+    <label>산업 검색<input id="sector-search" disabled placeholder="산업 이름 또는 코드"></label>
+    <label>산업<select id="sector" disabled></select></label>
+    <label>최종수요 변화액 (백만원)<input id="amount" type="number" step="any" value="100000" disabled></label>
+    <div class="buttons end"><button id="add" type="button" disabled>시나리오에 추가</button></div>
+  </div>
+  <p class="note">100,000백만원 = 1,000억원. 수입 완제품 구매는 국내 생산을 유발하지 않으므로 국산품 수요만 입력합니다.</p>
+  <ul id="basket" class="basket"></ul>
+  <div class="buttons"><button id="run" type="button" disabled>파급효과 계산</button><button id="clear" type="button" class="secondary">시나리오 비우기</button></div>
+  <p id="sim-status" role="status">시나리오를 추가하세요.</p>
+  <div id="results" hidden>
+    <div class="cards" id="sim-cards"></div>
+    <h3>생산유발액 상위 15개 산업 (백만원)</h3>
+    <div id="sim-bars" class="bars"></div>
+    <div class="scroll"><table><caption>산업별 유발액 — 단위: 백만원 (변화율은 해당 산업 2023년 총산출 대비 %)</caption>
+      <thead><tr><th>코드</th><th>산업</th><th class="num">생산</th><th class="num">변화율 %</th><th class="num">수입</th><th class="num">부가가치</th></tr></thead><tbody id="sim-rows"></tbody></table></div>
+    <button id="sim-csv" type="button" class="secondary">전체 결과 CSV 저장</button>
+  </div>
+</section>
+
+<section id="price">
+  <h2>6. 가격 파급효과 분석</h2>
+  <p>원자재 수입가격 상승이나 특정 산업의 비용(임금·이윤 등 부가가치) 상승이 국산품 가격을 얼마나 끌어올리는지 레온티에프 가격모형으로 계산합니다. 물량·마진 변화가 없고 비용이 가격에 모두 전가된다고 가정합니다.</p>
+  <div class="grid2">
+    <label>충격 종류
+      <select id="price-kind" disabled>
+        <option value="import">수입품 가격 상승 (예: 원유 수입가 +10%)</option>
+        <option value="va">산업의 부가가치(비용) 상승 (예: 전력 부문 임금·이윤 +10%)</option>
+      </select>
+    </label>
+    <label>산업 검색<input id="price-search" disabled placeholder="예: 원유, 전력"></label>
+    <label>산업<select id="price-sector" disabled></select></label>
+    <label>상승률 (%)<input id="price-pct" type="number" step="any" value="10" disabled></label>
+  </div>
+  <div class="buttons"><button id="price-add" type="button" disabled>충격 추가</button><button id="price-run" type="button" disabled>가격 파급 계산</button><button id="price-clear" type="button" class="secondary">충격 비우기</button></div>
+  <ul id="price-basket" class="basket"></ul>
+  <p id="price-status" role="status">충격을 추가하세요.</p>
+  <div id="price-results" hidden>
+    <div class="cards" id="price-cards"></div>
+    <h3>가격 상승률 상위 15개 산업 (%)</h3>
+    <div id="price-bars" class="bars"></div>
+    <button id="price-csv" type="button" class="secondary">전체 결과 CSV 저장</button>
+  </div>
+</section>
+
+<section id="compare">
+  <h2>7. 분류 간 비교 (집계 수준의 영향)</h2>
+  <p>같은 경제를 몇 개 부문으로 나누느냐에 따라 평균 유발계수가 달라집니다(집계 편의). 여러 분류를 불러오면 아래 표가 채워집니다.</p>
+  <div class="scroll"><table><thead><tr><th>분류</th><th class="num">부문 수</th><th class="num">총산출<br><small>조원</small></th><th class="num">부가가치율<br><small>%</small></th><th class="num">평균 생산유발<br><small>배, 단순평균</small></th><th class="num">평균 생산유발<br><small>배, 산출가중</small></th><th class="num">평균 부가가치유발<br><small>원/원</small></th><th class="num">평균 수입유발<br><small>원/원</small></th><th>생산유발 최대 산업</th></tr></thead><tbody id="compare-rows"><tr><td colspan="9">아직 불러온 분류가 없습니다.</td></tr></tbody></table></div>
+</section>
+
+<section id="units">
+  <h2>8. 단위와 자료 안내</h2>
+  <ul>
+    <li><b>자료</b>: 한국은행 「2023년 산업연관표(연장표)」 투입산출표, 생산자가격, 상품×상품 기준. 연장표는 2020년 기준년(실측)표를 바탕으로 추계한 표입니다.</li>
+    <li><b>금액</b>: 거래표(총·국산·수입)와 최종수요 항목별 유발액 시트는 <b>백만원</b>(2023년 경상가격). 1,000백만원 = 10억원, 1,000,000백만원 = 1조원.</li>
+    <li><b>투입계수</b>(A, Ad, Am): 열 산업이 1원어치 생산할 때 행 산업에서 사들이는 금액(원/원, 무단위).</li>
+    <li><b>생산유발계수</b>(L): 열 산업 국산품 최종수요 1원이 늘 때 행 산업에서 직·간접으로 유발되는 생산액(원/원). 열합은 '배'로 표시합니다.</li>
+    <li><b>수입·부가가치유발계수</b>(M, V): 최종수요 1원당 유발되는 수입·부가가치(원/원). 각 열에서 수입유발 + 부가가치유발 = 1입니다.</li>
+    <li><b>영향력·감응도계수</b>: 전 산업 평균 = 1인 상대지수(무단위). <b>구성비</b>는 %입니다.</li>
+    <li><b>비율 지표</b>(부가가치율, 수입중간재 비중 등)는 이 웹앱이 거래표 금액으로 계산한 % 값입니다.</li>
+    <li>모든 자료는 공개 통계이며 개인정보를 포함하지 않습니다.</li>
+  </ul>
+</section>
+</main>
+<footer>계산은 모두 방문자 브라우저에서 Pyodide(Python)로 실행됩니다 · GitHub Pages 정적 사이트</footer>
+</body>
+</html>
