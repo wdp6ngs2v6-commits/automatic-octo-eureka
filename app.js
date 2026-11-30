@@ -2,10 +2,10 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const LEVELS = {
-  large: { label: '통합대분류', file: './data/io-2023-large.xlsx' },
-  mid: { label: '통합중분류', file: './data/io-2023-mid.xlsx' },
-  small: { label: '통합소분류', file: './data/io-2023-small.xlsx' },
-  basic: { label: '기본부문', file: './data/io-2023-basic.xlsx' },
+  large: { label: '통합대분류', file: './io-2023-large.xlsx' },
+  mid: { label: '통합중분류', file: './io-2023-mid.xlsx' },
+  small: { label: '통합소분류', file: './io-2023-small.xlsx' },
+  basic: { label: '기본부문', file: './io-2023-basic.xlsx' },
 };
 const fmt = (x, d = 3) => (x === null || x === undefined || Number.isNaN(x)) ? '-' : Number(x).toLocaleString('ko-KR', { maximumFractionDigits: d });
 const pct = (x, d = 2) => fmt(x * 100, d);
