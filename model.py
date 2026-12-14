@@ -415,3 +415,35 @@ def price(level, payload):
         'producer': float(np.average(dp, weights=w_x) * 100) if w_x.sum() > 0 else None,
         'rows': rows,
     })
+
+
+def compare(level, payload):
+    """[추가 기능] 여러 산업에 같은 금액의 국산품 최종수요를 각각 넣고 효과를 나란히 비교한다.
+
+    입력: {"codes": ["31", "40", ...], "amount": 10000000}  (금액 단위: 백만원)
+    산업마다 따로 계산한다(합산하지 않음).
+      생산유발액   = L의 해당 열 합계 x 금액
+      부가가치유발액 = V의 해당 열 합계 x 금액
+      수입유발액   = M의 해당 열 합계 x 금액
+    """
+    d = need(level)
+    p = json.loads(payload)
+    amount = float(p['amount'])
+    if not np.isfinite(amount) or amount == 0:
+        raise ValueError('금액은 0이 아닌 수여야 합니다.')
+    rows = []
+    for code in p['codes']:
+        if code not in d['index']:
+            raise ValueError('산업 코드를 찾을 수 없습니다: ' + str(code))
+        j = d['index'][code]
+        rows.append({
+            'code': code, 'name': d['names'][j],
+            'production': float(d['colsum'][j] * amount),   # 생산유발액
+            'multiplier': float(d['colsum'][j]),            # 승수(배)
+            'valueAdded': float(d['Vsum'][j] * amount),     # 부가가치유발액
+            'imports': float(d['Msum'][j] * amount),        # 수입유발액
+            'backward': float(d['backward'][j]),            # 영향력계수
+        })
+    if not rows:
+        raise ValueError('비교할 산업을 하나 이상 추가하세요.')
+    return emit({'amount': amount, 'rows': rows})

@@ -58,7 +58,8 @@ function bars(container, items, unit, digits = 0) {
 function card(title, value, unit) { const c = el('div', null, 'card'); c.append(el('span', title, 'card-title'), el('strong', value), el('span', unit || '', 'card-unit')); return c; }
 
 const controls = ['sheet', 'row', 'row-search', 'col-search', 'explore-csv', 'struct-search', 'struct-csv', 'type-filter', 'detail-search', 'detail-sector',
-  'sector-search', 'sector', 'amount', 'add', 'run', 'price-kind', 'price-search', 'price-sector', 'price-pct', 'price-add', 'price-run'];
+  'sector-search', 'sector', 'amount', 'add', 'run', 'price-kind', 'price-search', 'price-sector', 'price-pct', 'price-add', 'price-run',
+  'vs-search', 'vs-sector', 'vs-amount', 'vs-add', 'vs-run'];
 function enable(on) { for (const id of controls) $(id).disabled = !on; }
 
 // ---------- 0. 불러오기 ----------
@@ -96,11 +97,11 @@ async function activate(level) {
   const { info } = store[level];
   $('validation').textContent = Object.entries(info.residuals).map(([k, v]) => k + ' : 최대 오차 ' + v.toExponential(2)).join('\n') + '\n→ 모두 허용오차(1e-6) 이내로 원자료 계수가 서로 일치합니다.';
   enable(true);
-  resetScenario(); resetPrice();
+  resetScenario(); resetPrice(); resetVs();
   $('sheet').replaceChildren(...info.sheets.map((s) => { const o = el('option', s); o.value = s; return o; }));
   $('row-search').value = $('col-search').value = '';
-  for (const id of ['sector', 'detail-sector', 'price-sector']) setOptions($(id), info.sectors);
-  for (const id of ['sector-search', 'detail-search', 'price-search', 'struct-search']) $(id).value = '';
+  for (const id of ['sector', 'detail-sector', 'price-sector', 'vs-sector']) setOptions($(id), info.sectors);
+  for (const id of ['sector-search', 'detail-search', 'price-search', 'struct-search', 'vs-search']) $(id).value = '';
   renderLoaded();
   await explore();
   renderStructure(); renderLinkage();
@@ -304,3 +305,44 @@ function renderCompare() {
   if (!rows.length) return;
   $('compare-rows').replaceChildren(...rows.map((s) => { const tr = el('tr'); [s.levelName, s.sectors, fmt(s.output / 1e6, 1), pct(s.vaRatio, 1), fmt(s.meanL, 3), fmt(s.weightedL, 3), fmt(s.meanV, 3), fmt(s.meanM, 3), s.maxLName + ' (' + fmt(s.maxL, 3) + ')'].forEach((v, i) => tr.append(el('td', String(v), i && i < 8 ? 'num' : ''))); return tr; }));
 }
+
+
+// ---------- 8. 산업별 효과 비교 (추가 기능) ----------
+let vsList = [], vsResult = null;
+function resetVs() { vsList = []; vsResult = null; $('vs-results').hidden = true; renderVsList(); }
+function renderVsList() {
+  $('vs-list').replaceChildren(...vsList.map((s, i) => {
+    const li = el('li', s.code + ' ' + s.name + ' ');
+    const b = el('button', '삭제', 'small'); b.type = 'button';
+    b.onclick = () => { vsList.splice(i, 1); $('vs-results').hidden = true; renderVsList(); };
+    li.append(b); return li;
+  }));
+  $('vs-status').textContent = vsList.length ? vsList.length + '개 산업. 비교 계산을 누르세요.' : '비교할 산업을 추가하세요.';
+}
+$('vs-search').oninput = () => setOptions($('vs-sector'), filterList(store[current].info.sectors, $('vs-search').value));
+$('vs-add').onclick = () => {
+  const s = store[current].info.sectors.find((x) => x.code === $('vs-sector').value);
+  if (!s) return;
+  if (vsList.some((x) => x.code === s.code)) { $('vs-status').textContent = '이미 목록에 있는 산업입니다.'; return; }
+  vsList.push(s); $('vs-results').hidden = true; renderVsList();
+};
+$('vs-clear').onclick = resetVs;
+$('vs-run').onclick = async () => {
+  const amount = Number($('vs-amount').value);
+  if (!vsList.length) { $('vs-status').textContent = '산업을 먼저 추가하세요.'; return; }
+  if (!Number.isFinite(amount) || amount === 0) { $('vs-status').textContent = '0이 아닌 금액을 입력하세요.'; return; }
+  try {
+    vsResult = await call('compare', [current, JSON.stringify({ codes: vsList.map((s) => s.code), amount })]);
+    const rows = [...vsResult.rows].sort((p, q) => q.valueAdded - p.valueAdded);
+    $('vs-results').hidden = false;
+    $('vs-rows').replaceChildren(...rows.map((x) => {
+      const tr = el('tr');
+      [x.code, x.name, fmt(x.production, 0), fmt(x.multiplier, 3), fmt(x.valueAdded, 0), fmt(x.imports, 0), fmt(x.backward, 2)]
+        .forEach((v, i) => tr.append(el('td', v, i > 1 ? 'num' : '')));
+      return tr;
+    }));
+    bars($('vs-bars'), rows.map((x) => ({ label: x.code + ' ' + x.name, value: x.valueAdded })), '백만원');
+    $('vs-status').textContent = '계산 완료 (' + LEVELS[current].label + ' 기준, 산업별 ' + fmt(amount, 0) + '백만원).';
+  } catch (e) { $('vs-status').textContent = '계산 실패: ' + e.message; }
+};
+$('vs-csv').onclick = () => { if (vsResult) csvDownload('compare_' + current + '.csv', [['코드', '산업', '생산유발액_백만원', '승수_배', '부가가치유발액_백만원', '수입유발액_백만원', '영향력계수'], ...vsResult.rows.map((x) => [x.code, x.name, x.production, x.multiplier, x.valueAdded, x.imports, x.backward])]); };

@@ -29,7 +29,7 @@ async function handle({ id, type, payload }) {
     if (type === 'load') {
       postMessage({ type: 'status', text: payload.label + ' Excel 읽기와 계수 검증 중…' });
       out = callPy('load', [payload.level, new Uint8Array(payload.buffer)]);
-    } else if (['explore', 'overview', 'detail', 'simulate', 'price'].includes(type)) {
+    } else if (['explore', 'overview', 'detail', 'simulate', 'price', 'compare'].includes(type)) {
       out = callPy(type, payload);
     } else {
       throw Error('알 수 없는 요청: ' + type);

@@ -179,8 +179,30 @@
   <div class="scroll"><table><thead><tr><th>분류</th><th class="num">부문 수</th><th class="num">총산출<br><small>조원</small></th><th class="num">부가가치율<br><small>%</small></th><th class="num">평균 생산유발<br><small>배, 단순평균</small></th><th class="num">평균 생산유발<br><small>배, 산출가중</small></th><th class="num">평균 부가가치유발<br><small>원/원</small></th><th class="num">평균 수입유발<br><small>원/원</small></th><th>생산유발 최대 산업</th></tr></thead><tbody id="compare-rows"><tr><td colspan="9">아직 불러온 분류가 없습니다.</td></tr></tbody></table></div>
 </section>
 
+<section id="versus">
+  <h2>8. 산업별 효과 비교 (추가 기능)</h2>
+  <p>여러 산업에 <b>같은 금액</b>의 국산품 최종수요를 각각 넣었을 때 생산·부가가치·수입 유발액을 한 표로 비교합니다. 산업마다 따로 계산합니다(합산하지 않음).</p>
+  <div class="grid2">
+    <label>산업 검색<input id="vs-search" disabled placeholder="예: 반도체, 자동차"></label>
+    <label>산업<select id="vs-sector" disabled></select></label>
+    <label>산업별 금액 (백만원)<input id="vs-amount" type="number" step="any" value="10000000" disabled></label>
+    <div class="buttons end"><button id="vs-add" type="button" disabled>비교 목록에 추가</button></div>
+  </div>
+  <p class="note">10,000,000백만원 = 10조원.</p>
+  <ul id="vs-list" class="basket"></ul>
+  <div class="buttons"><button id="vs-run" type="button" disabled>비교 계산</button><button id="vs-clear" type="button" class="secondary">목록 비우기</button></div>
+  <p id="vs-status" role="status">비교할 산업을 추가하세요.</p>
+  <div id="vs-results" hidden>
+    <div class="scroll"><table><caption>산업별 효과 비교 — 금액 단위: 백만원 (부가가치유발액 큰 순서)</caption>
+      <thead><tr><th>코드</th><th>산업</th><th class="num">생산유발액</th><th class="num">승수<br><small>배</small></th><th class="num">부가가치유발액</th><th class="num">수입유발액</th><th class="num">영향력계수</th></tr></thead><tbody id="vs-rows"></tbody></table></div>
+    <h3>부가가치유발액 비교 (백만원)</h3>
+    <div id="vs-bars" class="bars"></div>
+    <button id="vs-csv" type="button" class="secondary">비교 결과 CSV 저장</button>
+  </div>
+</section>
+
 <section id="units">
-  <h2>8. 단위와 자료 안내</h2>
+  <h2>9. 단위와 자료 안내</h2>
   <ul>
     <li><b>자료</b>: 한국은행 「2023년 산업연관표(연장표)」 투입산출표, 생산자가격, 상품×상품 기준. 연장표는 2020년 기준년(실측)표를 바탕으로 추계한 표입니다.</li>
     <li><b>금액</b>: 거래표(총·국산·수입)와 최종수요 항목별 유발액 시트는 <b>백만원</b>(2023년 경상가격). 1,000백만원 = 10억원, 1,000,000백만원 = 1조원.</li>
